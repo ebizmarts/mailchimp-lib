@@ -348,6 +348,26 @@ class Mailchimp
     {
         curl_setopt($this->_ch, CURLOPT_TIMEOUT, $timeout);
     }
+    /**
+     * The JSON body for a request, or false when it cannot be built.
+     *
+     * Where PHP can (7.2 on), bytes that are not valid UTF-8 become U+FFFD
+     * instead of failing the whole body.
+     *
+     * @param  mixed $params
+     * @return string|false
+     */
+    public static function encodeBody($params)
+    {
+        if (defined('JSON_INVALID_UTF8_SUBSTITUTE')) {
+            $json = json_encode($params, JSON_INVALID_UTF8_SUBSTITUTE);
+        } else {
+            $json = json_encode($params);
+        }
+
+        return is_string($json) ? $json : false;
+    }
+
     public function call($url,$params,$method=Mailchimp::GET)
     {
         if (!$this->_validKey) {
@@ -380,7 +400,22 @@ class Mailchimp
         }
         if($hasParams&&$method!=Mailchimp::GET)
         {
-            $params = json_encode($params);
+            $params = self::encodeBody($params);
+            if ($params === false) {
+                // json_encode() returns false for a value that is not valid
+                // UTF-8, and curl would send that as an empty body.
+                throw new Mailchimp_Error(
+                    $this->_root . $url,
+                    $method,
+                    '',
+                    'Invalid Request Body',
+                    'A value could not be encoded as JSON. Nothing was sent.',
+                    null,
+                    null,
+                    $this->helper,
+                    $this->storeURL
+                );
+            }
         }
 
         $ch = $this->_ch;
