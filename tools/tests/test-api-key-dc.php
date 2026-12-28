@@ -9,6 +9,14 @@
 
 require dirname(dirname(__DIR__)) . '/src/Mailchimp.php';
 
+// The keys are made up: no report and no status check may leave a test.
+class QuietMailchimp extends Mailchimp
+{
+    public function __destruct()
+    {
+    }
+}
+
 $failures = 0;
 
 function check($label, $ok)
@@ -38,7 +46,7 @@ $good = array(
     $hex . '-us1 ' => 'us1', $hex . '-' => 'us1', $hex => 'us1', '' => 'us1',
 );
 foreach ($good as $key => $dc) {
-    $api = new Mailchimp();
+    $api = new QuietMailchimp();
     $api->setApiKey($key);
     check("accepts '" . substr($key, 32) . "'", rootOf($api) === 'https://' . $dc . '.api.mailchimp.com/3.0/');
 }
@@ -46,7 +54,7 @@ foreach ($good as $key => $dc) {
 // Refused: setApiKey() stays quiet, call() raises, the host never changes.
 $bad = array('example.test/', 'example.test#', 'us1.example.test/x?', 'us1@example.test/', 'us', '1', 'us1-us2', "us1\nx");
 foreach ($bad as $suffix) {
-    $api = new Mailchimp();
+    $api = new QuietMailchimp();
     $quiet = true;
     try {
         $api->setApiKey($hex . '-' . $suffix);
@@ -67,7 +75,7 @@ foreach ($bad as $suffix) {
 }
 
 // A good key after a bad one works again on the same object.
-$api = new Mailchimp();
+$api = new QuietMailchimp();
 $api->setApiKey($hex . '-example.test/');
 $api->setApiKey($hex . '-us5');
 $raised = '';
