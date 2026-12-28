@@ -86,5 +86,40 @@ try {
 }
 check('a good key after a bad one is used', rootOf($api) === 'https://us5.api.mailchimp.com/3.0/' && $raised !== 'API Key Invalid');
 
+// What the reports say. The host falls back to us1 for a refused key, but
+// the status check and the telemetry must not claim a data centre for it.
+function prop($object, $name)
+{
+    $p = new ReflectionProperty($object instanceof Mailchimp ? 'Mailchimp' : get_class($object), $name);
+    if (PHP_VERSION_ID < 80100) {
+        $p->setAccessible(true);
+    }
+
+    return $p->getValue($object);
+}
+
+function reportedDc($key)
+{
+    $api = new QuietMailchimp();
+    $api->setApiKey($key);
+    $id = Mailchimp_Telemetry::installId($key);
+    $installs = prop($api, '_installs');
+    $buckets = prop(prop($api, '_telemetry'), '_buckets');
+
+    return array(
+        'status'    => array_key_exists($id, $installs) ? $installs[$id] : 'missing',
+        'telemetry' => isset($buckets[$id]) ? $buckets[$id]['dc'] : 'missing',
+    );
+}
+
+foreach (array('example.test/' => null, 'us1@example.test/' => null, 'us21' => 'us21', 'US13' => 'us13') as $suffix => $dc) {
+    $r = reportedDc($hex . '-' . $suffix);
+    $label = json_encode($suffix);
+    check("status check reports " . json_encode($dc) . " for $label", $r['status'] === $dc);
+    check("telemetry reports " . json_encode($dc) . " for $label", $r['telemetry'] === $dc);
+}
+$r = reportedDc($hex);
+check('a key with no suffix still reports us1', $r['status'] === 'us1' && $r['telemetry'] === 'us1');
+
 echo $failures ? "\n$failures failed\n" : "\nall passed\n";
 exit($failures ? 1 : 0);
