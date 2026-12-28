@@ -52,3 +52,8 @@ jobs:
       # raises anywhere a merchant or a log would show it.
       - name: Test the service status
         run: php tools/tests/test-service-status.php
+
+      # The suffix of an API key selects the API host. A key that does not end
+      # with a Mailchimp data center must be refused before any request.
+      - name: Test that an API key must end with a data center
+        run: php tools/tests/test-api-key-dc.php

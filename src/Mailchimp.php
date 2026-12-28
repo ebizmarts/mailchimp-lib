@@ -79,6 +79,10 @@ class Mailchimp
     protected $_apiKey = '';
     protected $_ch = null;
     protected $_root    = 'https://api.mailchimp.com/3.0';
+    /**
+     * @var bool whether the key in use ends with a usable data centre
+     */
+    protected $_validKey = true;
     protected $_debug   = false;
     protected $helper = null;
     protected $storeURL = null;
@@ -220,6 +224,12 @@ class Mailchimp
                 $dc = "us1";
             }
         }
+        // The suffix becomes the API host, so only a data centre may get there.
+        // Remembered here and raised in call(): hosts set the key outside any
+        // try, while every call() already expects a Mailchimp_Error.
+        $validDc = Mailchimp_Telemetry::validDc($dc);
+        $this->_validKey = $validDc !== null;
+        $dc = $this->_validKey ? $validDc : 'us1';
         $this->_root = str_replace('https://api', 'https://' . $dc . '.api', $this->_root);
         $this->_root = rtrim($this->_root, '/') . '/';
         curl_setopt($this->_ch, CURLOPT_USERPWD, "noname:" . $this->_apiKey);
@@ -340,6 +350,20 @@ class Mailchimp
     }
     public function call($url,$params,$method=Mailchimp::GET)
     {
+        if (!$this->_validKey) {
+            throw new Mailchimp_Error(
+                $this->_root . $url,
+                $method,
+                '',
+                'API Key Invalid',
+                'The API key must end with a data center, for example -us1. Nothing was sent.',
+                null,
+                null,
+                $this->helper,
+                $this->storeURL
+            );
+        }
+
         // Before anything is built: a paused installation sends nothing.
         if ($this->_installId) {
             $this->_serviceStatus->assertOpen($this->_installId, $this->_root . $url, $method);
