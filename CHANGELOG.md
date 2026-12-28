@@ -1,5 +1,17 @@
 # Change Log
 
+## [3.0.55](https://github.com/ebizmarts/mailchimp-lib/tree/3.0.55) (2026-12-28)
+
+[Full Changelog](https://github.com/ebizmarts/mailchimp-lib/compare/3.0.54...3.0.55)
+
+**Fixed bugs:**
+
+- Refuse an API key that doesn't end with a Mailchimp data center [\#101](https://github.com/ebizmarts/mailchimp-lib/pull/101)
+
+  An API key must end with a data center, for example `-us1`. When it doesn't,
+  every call fails before it leaves the store with a `Mailchimp_Error`
+  ("API Key Invalid") and nothing is sent.
+
 ## [3.0.54](https://github.com/ebizmarts/mailchimp-lib/tree/3.0.54) (2026-11-25)
 
 [Full Changelog](https://github.com/ebizmarts/mailchimp-lib/compare/3.0.53...3.0.54)
