@@ -67,3 +67,8 @@ jobs:
       # answer that is not Mailchimp's JSON still says which status it was.
       - name: Test that an error carries its HTTP status
         run: php tools/tests/test-error-status.php
+
+      # The telemetry reports Mailchimp's error title only from a closed list,
+      # and only for the same error as last_err.
+      - name: Test the error title the telemetry reports
+        run: php tools/tests/test-error-title.php

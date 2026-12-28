@@ -623,6 +623,7 @@ class Mailchimp_Telemetry
             'bytes_down'        => 0,
             'err'               => array(),
             'last_err'          => null,
+            'last_err_title'    => null,
             'families'          => array(),
             'mc_store_id'       => null,
             'list_id'           => null,
@@ -724,7 +725,81 @@ class Mailchimp_Telemetry
             // A composed literal, never free text: an error message can quote
             // the request that produced it.
             $bucket['last_err'] = $family . ':' . $key;
+            // Belongs to the error before this one until noteErrorTitle() says
+            // otherwise, and a request that got no answer has no title at all.
+            $bucket['last_err_title'] = null;
         }
+    }
+
+    /**
+     * Name the title Mailchimp gave the error record() has just counted.
+     *
+     * Called only for an answer with a 4xx or 5xx status, after record(), so
+     * the title always belongs to the same error as `last_err`. A request
+     * that got no answer never reaches here and reports no title.
+     *
+     * @param  mixed $title the `title` of the answer, as the library has it
+     * @return void
+     */
+    public function noteErrorTitle($title)
+    {
+        if (!$this->_enabled || $this->_current === null) {
+            return;
+        }
+        if (!isset($this->_buckets[$this->_current])) {
+            return;
+        }
+        if (!$this->_buckets[$this->_current]['last_err']) {
+            return;
+        }
+
+        $this->_buckets[$this->_current]['last_err_title'] = self::errorTitle($title);
+    }
+
+    /**
+     * One of Mailchimp's error titles, or 'other'.
+     *
+     * A closed set like the other error fields: the title is the part of an
+     * error that never quotes the request, but only a known title is sure not
+     * to, and free-form values cannot be compared anyway. Compared without
+     * case or a trailing full stop, returned in the spelling listed here.
+     *
+     * @param  mixed $title
+     * @return string
+     */
+    public static function errorTitle($title)
+    {
+        static $known = array(
+            'Bad Request',
+            'Invalid Resource',
+            'Invalid Action',
+            'JSON Parse Exception',
+            'API Key Invalid',
+            'Forbidden',
+            'User Disabled',
+            'Authorization Failure',
+            'Resource Not Found',
+            'Method Not Allowed',
+            'Payload Too Large',
+            'Resource Nesting Too Deep',
+            'Too Many Requests',
+            'Internal Server Error',
+            'Member Exists',
+            'Member In Compliance State',
+            'Forgotten Email Not Subscribed',
+        );
+
+        if (!is_string($title)) {
+            return 'other';
+        }
+        $wanted = strtolower(rtrim(trim($title), '.'));
+        foreach ($known as $name) {
+            if (strtolower($name) === $wanted) {
+                return $name;
+            }
+        }
+
+        return 'other';
     }
 
     /**
@@ -1263,6 +1338,9 @@ class Mailchimp_Telemetry
         }
         if ($bucket['last_err']) {
             $out['last_err'] = $bucket['last_err'];
+            if ($bucket['last_err_title'] !== null) {
+                $out['last_err_title'] = $bucket['last_err_title'];
+            }
         }
         if ($bucket['families']) {
             $out['m'] = $bucket['families'];

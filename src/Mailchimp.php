@@ -463,8 +463,10 @@ class Mailchimp
                 $errors = array_key_exists('errors', $result) ? $result['errors'] : null;
                 $title = isset($result['title']) && $result['title'] !== '' ? $result['title'] : $fallback;
                 $instance = array_key_exists('instance', $result) ? $result['instance'] : null;
+                $this->_telemetry->noteErrorTitle($title);
                 throw new Mailchimp_Error($this->_root . $url, $method, $params, $title, $detail, $errors, $instance, $this->helper,  $this->storeURL, $status);
             } else {
+                $this->_telemetry->noteErrorTitle($fallback);
                 throw new Mailchimp_Error($this->_root . $url, $method, $params, $fallback, '', null, null, $this->helper,  $this->storeURL, $status);
             }
         }
