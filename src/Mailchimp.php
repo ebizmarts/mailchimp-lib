@@ -453,14 +453,19 @@ class Mailchimp
         $result = json_decode($response_body, true);
 
         if(floor($info['http_code'] / 100) >= 4) {
+            $status = (int)$info['http_code'];
+            // When the answer is not Mailchimp's JSON (an HTML page from a
+            // proxy, or no body at all), the status is all there is to say.
+            // The body itself is never quoted.
+            $fallback = 'HTTP ' . $status;
             if(is_array($result)) {
                 $detail = array_key_exists('detail', $result) ? $result['detail'] : '';
                 $errors = array_key_exists('errors', $result) ? $result['errors'] : null;
-                $title = array_key_exists('title', $result) ? $result['title'] : '';
+                $title = isset($result['title']) && $result['title'] !== '' ? $result['title'] : $fallback;
                 $instance = array_key_exists('instance', $result) ? $result['instance'] : null;
-                throw new Mailchimp_Error($this->_root . $url, $method, $params, $title, $detail, $errors, $instance, $this->helper,  $this->storeURL);
+                throw new Mailchimp_Error($this->_root . $url, $method, $params, $title, $detail, $errors, $instance, $this->helper,  $this->storeURL, $status);
             } else {
-                throw new Mailchimp_Error($this->_root . $url, $method, $params, $result, null, null, null, $this->helper,  $this->storeURL);
+                throw new Mailchimp_Error($this->_root . $url, $method, $params, $fallback, '', null, null, $this->helper,  $this->storeURL, $status);
             }
         }
         if (Mailchimp_Telemetry::family($telemetryPath) === 'root') {

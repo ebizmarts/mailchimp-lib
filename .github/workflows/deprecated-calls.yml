@@ -62,3 +62,8 @@ jobs:
       # curl would send it as an empty body.
       - name: Test that a request body is never sent empty
         run: php tools/tests/test-request-body.php
+
+      # An error from an answer carries the HTTP status as its code, and an
+      # answer that is not Mailchimp's JSON still says which status it was.
+      - name: Test that an error carries its HTTP status
+        run: php tools/tests/test-error-status.php
