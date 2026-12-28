@@ -44,10 +44,14 @@ class Mailchimp_Error extends Exception
      */
     protected $params;
 
-    public function __construct($url,$method='',$params='',$title='',$detail='',$errors=null, $instance = null, $helper=null, $storeURL=null)
+    /**
+     * @param int $status the HTTP status Mailchimp answered with, as the code;
+     *                    0 when there was no answer
+     */
+    public function __construct($url,$method='',$params='',$title='',$detail='',$errors=null, $instance = null, $helper=null, $storeURL=null, $status=0)
     {
         $titleComplete = $title . " for Api Call: " . $url;
-        parent::__construct($titleComplete . " - " . $detail);
+        parent::__construct($titleComplete . " - " . $detail, (int)$status);
         $this->url = $url;
         $this->title = $title;
         $this->detail = $detail;
