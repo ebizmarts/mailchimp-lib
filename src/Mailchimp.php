@@ -107,6 +107,11 @@ class Mailchimp
      */
     protected $_installs = array();
 
+    /**
+     * @var string|null the area the host named in setSurface(), null if it did not
+     */
+    protected $_area = null;
+
 
     public $root;
     public $authorizedApps;
@@ -336,7 +341,31 @@ class Mailchimp
      */
     public function setSurface($area, $action)
     {
+        $this->_area = is_string($area) ? $area : null;
         $this->_telemetry->setSurface($area, $action);
+    }
+
+    /**
+     * Whether this request is a storefront one, the only kind that skips a
+     * key Mailchimp has just rejected.
+     *
+     * Never the CLI, where cron runs. With an area from setSurface(), anything
+     * but the admin and cron. Without one (modules that predate it), anything
+     * that does not carry Magento's admin session cookie, which is named
+     * `admin` and is only sent to the admin's path.
+     *
+     * @return bool
+     */
+    protected function onStorefront()
+    {
+        if (PHP_SAPI === 'cli') {
+            return false;
+        }
+        if ($this->_area !== null && $this->_area !== '') {
+            return !in_array($this->_area, array('adminhtml', 'crontab'), true);
+        }
+
+        return !isset($_COOKIE['admin']);
     }
 
     public function setUserAgent($userAgent)
@@ -390,6 +419,27 @@ class Mailchimp
         // Before anything is built: a paused installation sends nothing.
         if ($this->_installId) {
             $this->_serviceStatus->assertOpen($this->_installId, $this->_root . $url, $method);
+        }
+
+        // Mailchimp rejected this key a few minutes ago: the storefront doesn't
+        // ask again until the window ends or a call with it succeeds. Nothing
+        // is recorded, so the report doesn't count a call that never happened,
+        // and no helper, so the host doesn't store one notice per skipped call.
+        if ($this->_installId && $this->onStorefront()
+            && $this->_serviceStatus->rejectedRecently($this->_installId)
+        ) {
+            throw new Mailchimp_Error(
+                $this->_root . $url,
+                $method,
+                '',
+                'API Key Invalid',
+                'Mailchimp rejected this API key less than 10 minutes ago. Nothing was sent.',
+                null,
+                null,
+                null,
+                null,
+                401
+            );
         }
 
         // Captured here, before the query string is appended below, so what is
@@ -446,6 +496,21 @@ class Mailchimp
         // Recorded before the failure paths below raise: a tally that only
         // counts what succeeded describes the opposite of what it is for.
         $this->_telemetry->record($telemetryPath, $info, curl_errno($ch));
+
+        if ($this->_installId) {
+            $answered = isset($info['http_code']) ? (int)$info['http_code'] : 0;
+            if ($answered === 401) {
+                // Cron keeps calling as before: its reports are sampled, so a
+                // retry from there would often go unreported.
+                if ($this->onStorefront()) {
+                    $this->_serviceStatus->rememberRejected($this->_installId);
+                }
+            } elseif ($answered >= 200 && $answered < 400) {
+                // From anywhere, the admin included: a merchant who fixes the
+                // key on Mailchimp's side only has to open the admin.
+                $this->_serviceStatus->forgetRejected($this->_installId);
+            }
+        }
 
         if(curl_error($ch)) {
             throw new Mailchimp_HttpError($this->_root . $url, $method, $params, '', curl_error($ch),null,null, $this->helper,  $this->storeURL);
