@@ -438,6 +438,11 @@ class Mailchimp
         curl_setopt($ch, CURLOPT_VERBOSE, $this->_debug);
         curl_setopt($ch, CURLOPT_CUSTOMREQUEST,$method);
         curl_setopt($ch, CURLOPT_HTTP_VERSION, CURL_HTTP_VERSION_1_1);
+        // Mailchimp can compress an error answer even when nothing asked for it
+        // (seen on a 400 for a list member), and curl only decodes when this is
+        // set. Without it that body can't be read, and the error loses its title
+        // and detail. '' lets curl offer and decode every encoding it supports.
+        curl_setopt($ch, CURLOPT_ENCODING, '');
 
 
         $response_body = curl_exec($ch);
