@@ -57,3 +57,8 @@ jobs:
       # with a Mailchimp data center must be refused before any request.
       - name: Test that an API key must end with a data center
         run: php tools/tests/test-api-key-dc.php
+
+      # json_encode() returns false for a value that is not valid UTF-8, and
+      # curl would send it as an empty body.
+      - name: Test that a request body is never sent empty
+        run: php tools/tests/test-request-body.php
