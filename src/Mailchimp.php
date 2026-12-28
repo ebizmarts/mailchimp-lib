@@ -230,10 +230,13 @@ class Mailchimp
         $validDc = Mailchimp_Telemetry::validDc($dc);
         $this->_validKey = $validDc !== null;
         $dc = $this->_validKey ? $validDc : 'us1';
+        // The host needs a data centre to point at; the reports do not. A key
+        // that was refused reports none, as it did before it was refused.
+        $reportDc = $this->_validKey ? $validDc : null;
         $this->_root = str_replace('https://api', 'https://' . $dc . '.api', $this->_root);
         $this->_root = rtrim($this->_root, '/') . '/';
         curl_setopt($this->_ch, CURLOPT_USERPWD, "noname:" . $this->_apiKey);
-        $this->_telemetry->switchKey($this->_apiKey, $dc);
+        $this->_telemetry->switchKey($this->_apiKey, $reportDc);
 
         $this->_installId = null;
         if ($this->_apiKey !== '') {
@@ -241,7 +244,7 @@ class Mailchimp
             if (isset($this->_installs[$this->_installId])
                 || count($this->_installs) < Mailchimp_ServiceStatus::MAX_CHECKS
             ) {
-                $this->_installs[$this->_installId] = Mailchimp_Telemetry::validDc($dc);
+                $this->_installs[$this->_installId] = $reportDc;
             }
         }
     }
