@@ -55,8 +55,10 @@ header("Content-Encoding: gzip");
 echo gzencode(json_encode($body));
 ');
 $port = 23000 + mt_rand(0, 999);
+// The answer is gzipped by hand. A PHP with zlib.output_compression on would
+// compress it a second time, and the test would fail for the wrong reason.
 $server = proc_open(
-    escapeshellarg(PHP_BINARY) . ' -S 127.0.0.1:' . $port . ' -t ' . escapeshellarg($docroot),
+    escapeshellarg(PHP_BINARY) . ' -d zlib.output_compression=0 -S 127.0.0.1:' . $port . ' -t ' . escapeshellarg($docroot),
     array(array('pipe', 'r'), array('file', '/dev/null', 'w'), array('file', '/dev/null', 'w')),
     $pipes
 );
