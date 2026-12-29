@@ -966,12 +966,21 @@ class Mailchimp_ServiceStatus
             return false;
         }
 
+        // Made private before anything is written to it: created under the
+        // umask, it could be readable by others until the chmod. Not with
+        // umask(), which is process-wide and unsafe on threaded PHP.
         $tmp = $path . '.' . md5(uniqid('', true)) . '.tmp';
-        if (@file_put_contents($tmp, $json) !== strlen($json)) {
-            @unlink($tmp);
+        $fh  = @fopen($tmp, 'x');
+        if ($fh === false) {
             return false;
         }
         @chmod($tmp, 0600);
+        $written = @fwrite($fh, $json);
+        @fclose($fh);
+        if ($written !== strlen($json)) {
+            @unlink($tmp);
+            return false;
+        }
         if (!@rename($tmp, $path)) {
             @unlink($tmp);
             return false;
