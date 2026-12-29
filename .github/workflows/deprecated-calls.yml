@@ -10,15 +10,20 @@ permissions:
 
 jobs:
   gate:
-    name: Gates over src
+    name: Gates over src (PHP ${{ matrix.php }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # The range the library is tested on by hand.
+        php: ['7.4', '8.3', '8.4']
     steps:
       - uses: actions/checkout@v4
 
       - name: Set up PHP
         uses: shivammathur/setup-php@v2
         with:
-          php-version: '8.3'
+          php-version: ${{ matrix.php }}
           coverage: none
 
       # The gate is tested before it is trusted. If this step fails the scan
