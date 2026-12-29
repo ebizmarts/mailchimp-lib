@@ -89,9 +89,10 @@ function newApi($root)
 }
 
 /**
- * The full report the telemetry would send now, as an array.
+ * The report the telemetry would send now, as an array: the full one, or the
+ * lean one a cron process sends when it never saw the account.
  */
-function report($api)
+function report($api, $lean = false)
 {
     $telemetry = prop($api, '_telemetry');
     $buckets = prop($telemetry, '_buckets');
@@ -101,7 +102,7 @@ function report($api)
         $m->setAccessible(true);
     }
 
-    return $m->invoke($telemetry, $bucket, false, false);
+    return $m->invoke($telemetry, $bucket, $lean, $lean);
 }
 
 function ask($api, $answer)
@@ -165,6 +166,21 @@ $p->setValue($api, 'http://127.0.0.1:1/');
 $r = ask($api, 'key');
 check('last_err is the network failure', isset($r['last_err']) && $r['last_err'] === 'lists:net');
 check('no title, not even the previous one', title($r) === 'absent');
+
+echo "the lean report\n";
+$api = newApi($local);
+ask($api, 'ok');
+$r = report($api, true);
+check('without an error: no last_err and no title', !array_key_exists('last_err', $r) && title($r) === 'absent');
+ask($api, 'key');
+$r = report($api, true);
+check('with an error: the same last_err', isset($r['last_err']) && $r['last_err'] === 'lists:401');
+check('with an error: the same title', title($r) === 'API Key Invalid');
+check('still without the error counts', !array_key_exists('err', $r));
+check('nothing from detail is reported', strpos(json_encode($r), 'example.com') === false);
+ask($api, 'unknown');
+$r = report($api, true);
+check('a title that isn\'t on the list is "other"', title($r) === 'other' && strpos(json_encode($r), 'Jane') === false);
 
 echo "errorTitle()\n";
 check('exists', method_exists('Mailchimp_Telemetry', 'errorTitle'));

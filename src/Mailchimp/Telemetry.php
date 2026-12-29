@@ -1270,6 +1270,18 @@ class Mailchimp_Telemetry
             $out['action'] = $this->_action;
         }
 
+        // The last error, in the lean report too: without it a process that
+        // never saw the account says that something failed but not what, and
+        // the edge cannot tell one failure from another. It identifies
+        // nothing: a family and an error key, both composed here, and a title
+        // from a closed list.
+        if ($bucket['last_err']) {
+            $out['last_err'] = $bucket['last_err'];
+            if ($bucket['last_err_title'] !== null) {
+                $out['last_err_title'] = $bucket['last_err_title'];
+            }
+        }
+
         // A lean report says the installation is alive and how much work it
         // did. Everything below identifies or explains, and none of it can be
         // joined to anything without an account, which this one never saw.
@@ -1335,12 +1347,6 @@ class Mailchimp_Telemetry
         }
         if ($bucket['err']) {
             $out['err'] = $bucket['err'];
-        }
-        if ($bucket['last_err']) {
-            $out['last_err'] = $bucket['last_err'];
-            if ($bucket['last_err_title'] !== null) {
-                $out['last_err_title'] = $bucket['last_err_title'];
-            }
         }
         if ($bucket['families']) {
             $out['m'] = $bucket['families'];
