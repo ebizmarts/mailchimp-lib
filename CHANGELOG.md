@@ -1,5 +1,47 @@
 # Change Log
 
+## [3.0.56](https://github.com/ebizmarts/mailchimp-lib/tree/3.0.56) (2026-12-29)
+
+[Full Changelog](https://github.com/ebizmarts/mailchimp-lib/compare/3.0.55...3.0.56)
+
+**Implemented enhancements:**
+
+- Stop calling from the storefront with a key Mailchimp rejected [\#106](https://github.com/ebizmarts/mailchimp-lib/pull/106)
+
+  After Mailchimp answers 401, storefront requests stop calling with that key
+  for 10 minutes and raise the same "API Key Invalid" error without sending
+  anything. The admin and cron always call, and a call that succeeds forgets
+  the rejection at once.
+
+- Report Mailchimp's error title next to `last_err` [\#107](https://github.com/ebizmarts/mailchimp-lib/pull/107)
+
+  The telemetry sends `last_err_title`, from a closed list of Mailchimp's error
+  titles, or `other`. The error detail is never sent.
+
+- Put the HTTP status in the error [\#104](https://github.com/ebizmarts/mailchimp-lib/pull/104)
+
+  An error raised for an answer carries the HTTP status as its code. When the
+  answer isn't Mailchimp's JSON, the title is `HTTP <status>` instead of empty.
+
+**Fixed bugs:**
+
+- Read an answer Mailchimp compressed without being asked [\#108](https://github.com/ebizmarts/mailchimp-lib/pull/108)
+
+  Mailchimp can send an error answer gzipped, and the error then lost its title
+  and detail. Compressed answers are now decoded.
+
+- Never send an empty request body [\#103](https://github.com/ebizmarts/mailchimp-lib/pull/103)
+
+  A value that isn't valid UTF-8 made the request go out with an empty body. On
+  PHP 7.2 and later the bad bytes are replaced and the request goes out.
+  Anything that still can't be encoded is refused with a `Mailchimp_Error`
+  before a request is made.
+
+- Report no data center for a refused API key [\#105](https://github.com/ebizmarts/mailchimp-lib/pull/105)
+
+  The status check and the telemetry no longer report `us1` for a key that
+  doesn't end with a Mailchimp data center.
+
 ## [3.0.55](https://github.com/ebizmarts/mailchimp-lib/tree/3.0.55) (2026-12-28)
 
 [Full Changelog](https://github.com/ebizmarts/mailchimp-lib/compare/3.0.54...3.0.55)
