@@ -914,6 +914,9 @@ class Mailchimp_ServiceStatus
      */
     private function save($installId, $state, $now)
     {
+        // Written by 3.0.54 to 3.0.56 and read by no version since.
+        unset($state['lifted']);
+
         $this->_cache[$installId] = array('at' => $now, 'state' => $state);
 
         $path = $this->path($installId);
