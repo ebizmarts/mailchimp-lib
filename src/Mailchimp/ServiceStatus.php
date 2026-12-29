@@ -445,8 +445,7 @@ class Mailchimp_ServiceStatus
             }
 
             if ($claim['kind'] === self::KIND_PAUSE) {
-                $stored = isset($state['control']['claim']) ? (string)$state['control']['claim'] : null;
-                if ($stored !== (string)$control['claim']) {
+                if (!self::sameHold(self::storedClaim($state), $claim, $now)) {
                     $state['since'] = $now;
                 }
                 $state['control'] = array(
@@ -775,13 +774,52 @@ class Mailchimp_ServiceStatus
      */
     private static function storedNonce($state)
     {
+        $claim = self::storedClaim($state);
+
+        return ($claim !== null && isset($claim['nonce']) && is_string($claim['nonce'])) ? $claim['nonce'] : null;
+    }
+
+    /**
+     * The pause currently stored, read from its claim bytes, or null. Its
+     * signature was checked when it was stored.
+     *
+     * @param  array $state
+     * @return array|null
+     */
+    private static function storedClaim($state)
+    {
         if (!isset($state['control']['claim']) || !is_string($state['control']['claim'])) {
             return null;
         }
         $bytes = self::base64UrlDecode($state['control']['claim']);
         $claim = ($bytes === null) ? null : json_decode($bytes, true);
 
-        return (is_array($claim) && isset($claim['nonce']) && is_string($claim['nonce'])) ? $claim['nonce'] : null;
+        return is_array($claim) ? $claim : null;
+    }
+
+    /**
+     * Whether a pause continues the one stored, so `since` keeps its time.
+     *
+     * The service signs a pause again about every 20 hours, with new bytes
+     * and a new nonce. Comparing the bytes moved `since` on every signing;
+     * the same ref and code is the same pause. Only while the stored one is
+     * still valid, though: an expired claim stays in the file, and a pause
+     * that ended days ago and comes back starts again.
+     *
+     * @param  array|null $stored
+     * @param  array      $claim
+     * @param  int        $now
+     * @return bool
+     */
+    private static function sameHold($stored, $claim, $now)
+    {
+        if ($stored === null || !isset($stored['exp']) || (int)$stored['exp'] <= $now) {
+            return false;
+        }
+        $ref = isset($claim['ref']) ? $claim['ref'] : null;
+
+        return (isset($stored['ref']) ? $stored['ref'] : null) === $ref
+            && isset($stored['code']) && $stored['code'] === $claim['code'];
     }
 
     /**
