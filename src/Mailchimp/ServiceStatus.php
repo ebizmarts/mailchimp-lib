@@ -77,6 +77,9 @@ class Mailchimp_ServiceStatus
     /** How long a process trusts what it read from the file before reading again. */
     const REREAD_SECONDS = 60;
 
+    /** How long a storefront request stops calling with a key Mailchimp rejected. */
+    const REJECTED_KEY_SECONDS = 600;
+
     /** Nonces remembered per installation, so a different claim cannot reuse one. */
     const MAX_NONCES = 32;
 
@@ -192,6 +195,100 @@ class Mailchimp_ServiceStatus
         }
 
         throw new Mailchimp_Error($url, $method, '', 'Mailchimp sync paused', self::message($status));
+    }
+
+    /**
+     * Whether Mailchimp rejected this key (401) on the storefront less than
+     * REJECTED_KEY_SECONDS ago.
+     *
+     * Kept in the same state file, so it shares its rules: one file per key
+     * and per system user, never trusted from another user, and with no file
+     * at all the answer is no and calls go out as before. A time further
+     * ahead than the window allows is not believed either.
+     *
+     * Needs no sodium: nothing here is signed or verified.
+     *
+     * @param  string   $installId
+     * @param  int|null $now
+     * @return bool
+     */
+    public function rejectedRecently($installId, $now = null)
+    {
+        if (!$installId) {
+            return false;
+        }
+        $now = ($now === null) ? time() : (int)$now;
+
+        try {
+            $state = $this->state($installId, $now);
+        } catch (Exception $e) {
+            return false;
+        } catch (Throwable $t) {
+            return false;
+        }
+        if (!isset($state['rejected_until'])) {
+            return false;
+        }
+        $until = (int)$state['rejected_until'];
+
+        return $until > $now && $until <= $now + self::REJECTED_KEY_SECONDS;
+    }
+
+    /**
+     * Remember that Mailchimp has just rejected this key.
+     *
+     * @param  string   $installId
+     * @param  int|null $now
+     * @return void
+     */
+    public function rememberRejected($installId, $now = null)
+    {
+        if (!$installId) {
+            return;
+        }
+        $now = ($now === null) ? time() : (int)$now;
+
+        try {
+            $state = $this->state($installId, $now, true);
+            $state['rejected_until'] = $now + self::REJECTED_KEY_SECONDS;
+            $this->save($installId, $state, $now);
+        } catch (Exception $e) {
+            // A key that cannot be remembered is called as before.
+        } catch (Throwable $t) {
+            // Same as above.
+        }
+    }
+
+    /**
+     * Forget a rejection, because a call with this key has just succeeded.
+     *
+     * Cheap when there is nothing to forget: it reads what the process
+     * already has, and only touches the file when a rejection is there.
+     *
+     * @param  string   $installId
+     * @param  int|null $now
+     * @return void
+     */
+    public function forgetRejected($installId, $now = null)
+    {
+        if (!$installId) {
+            return;
+        }
+        $now = ($now === null) ? time() : (int)$now;
+
+        try {
+            $state = $this->state($installId, $now);
+            if (!isset($state['rejected_until'])) {
+                return;
+            }
+            $state = $this->state($installId, $now, true);
+            unset($state['rejected_until']);
+            $this->save($installId, $state, $now);
+        } catch (Exception $e) {
+            // Left for the window to end.
+        } catch (Throwable $t) {
+            // Same as above.
+        }
     }
 
     /**
