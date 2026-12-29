@@ -78,13 +78,24 @@ foreach ($bad as $suffix) {
 $api = new QuietMailchimp();
 $api->setApiKey($hex . '-example.test/');
 $api->setApiKey($hex . '-us5');
-$raised = '';
+$host = rootOf($api);
+// Pointed at a closed local port, so the call fails in transport, never at
+// Mailchimp, and no made-up key leaves the machine. A refusal would raise
+// before trying, with this library's own message.
+$root = new ReflectionProperty('Mailchimp', '_root');
+if (PHP_VERSION_ID < 80100) {
+    $root->setAccessible(true);
+}
+$root->setValue($api, 'http://127.0.0.1:1/');
+$raised = null;
 try {
     $api->call('lists', null, Mailchimp::GET);
 } catch (Mailchimp_Error $e) {
-    $raised = $e->getTitle();
+    $raised = $e;
 }
-check('a good key after a bad one is used', rootOf($api) === 'https://us5.api.mailchimp.com/3.0/' && $raised !== 'API Key Invalid');
+check('a good key after a bad one is used', $host === 'https://us5.api.mailchimp.com/3.0/'
+    && $raised instanceof Mailchimp_HttpError
+    && strpos($raised->getMessage(), 'must end with a data center') === false);
 
 // What the reports say. The host falls back to us1 for a refused key, but
 // the status check and the telemetry must not claim a data centre for it.

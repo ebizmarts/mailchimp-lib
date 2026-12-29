@@ -68,6 +68,11 @@ jobs:
       - name: Test that a request body is never sent empty
         run: php tools/tests/test-request-body.php
 
+      # Mailchimp can gzip an error answer nobody asked to compress. It must
+      # still be read, or the error loses its title and detail.
+      - name: Test that a compressed answer is read
+        run: php tools/tests/test-compressed-answer.php
+
       # An error from an answer carries the HTTP status as its code, and an
       # answer that is not Mailchimp's JSON still says which status it was.
       - name: Test that an error carries its HTTP status
