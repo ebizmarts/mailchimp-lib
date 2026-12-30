@@ -1,5 +1,37 @@
 # Change Log
 
+## [3.0.57](https://github.com/ebizmarts/mailchimp-lib/tree/3.0.57) (2026-12-30)
+
+[Full Changelog](https://github.com/ebizmarts/mailchimp-lib/compare/3.0.56...3.0.57)
+
+**Implemented enhancements:**
+
+- Send the last error in the short cron report too [\#110](https://github.com/ebizmarts/mailchimp-lib/pull/110)
+
+  A cron process that never saw the account sends a short report. It now
+  carries `last_err`, and `last_err_title` when there is one, as the full
+  report does. The error counts stay out of it.
+
+**Fixed bugs:**
+
+- Service status: a release does not refuse an earlier pause [\#112](https://github.com/ebizmarts/mailchimp-lib/pull/112)
+
+  Since 3.0.54, after a release for a ref, a pause for that ref signed earlier
+  was refused, so an installation that moved into that pause's range kept
+  syncing until the next signing. The pause now applies. A state file written
+  by 3.0.54 to 3.0.56 drops what that check stored on its next save.
+
+- Service status: keep `svc_since` across a new signing of the same pause [\#113](https://github.com/ebizmarts/mailchimp-lib/pull/113)
+
+  The service signs a pause again about every 20 hours, and `svc_since` moved
+  to the time of every new signing. It now stays while the stored pause has
+  the same `ref` and `code` and hasn't expired.
+
+- Service status: make the state file private before writing to it [\#114](https://github.com/ebizmarts/mailchimp-lib/pull/114)
+
+  The temporary state file was set to `0600` only after the state was written
+  to it. It is now created empty, set to `0600`, and only then written.
+
 ## [3.0.56](https://github.com/ebizmarts/mailchimp-lib/tree/3.0.56) (2026-12-29)
 
 [Full Changelog](https://github.com/ebizmarts/mailchimp-lib/compare/3.0.55...3.0.56)
